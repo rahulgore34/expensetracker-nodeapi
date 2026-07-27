@@ -3,6 +3,12 @@ const User = require('../models/User');
 const sendOtpEmail = require('../utils/sendOtpEmail');
 const generateToken = require("../utils/generateToken");
 const Expense = require("../models/Expense");
+const {
+    generateAccessToken,
+    generateRefreshToken, verifyRefreshToken
+} = require("../utils/jwt.service");
+
+
 // Controller for handling hello-related logic
 
 exports.getHello = (req, res) => {
@@ -95,15 +101,27 @@ exports.verifyOtp = async (req, res) => {
         user.isOtpVerified = true;
         user.otp = null;
         user.otpExpiry = null;
+
+        const accessToken = generateAccessToken(user);
+        const refreshToken = generateRefreshToken(user);
+
+        user.refreshToken = refreshToken;
+
         await user.save();
         // 🔥 Generate JWT
         const token = generateToken(user);
         res.status(200).json({
-            token,
+            accessToken,
+            refreshToken,
             message: 'OTP verified successfully',
             user: {
                 id: user._id,
-                email: user.email
+                email: user.email,
+                "name": user.name || "",
+                "mobile": user.mobile || "",
+                "city": user.city || "",
+                "pincode": user.pincode || "",
+                "isProfileCompleted": user.isProfileCompleted || false
             }
         });
     } catch (error) {
@@ -199,7 +217,7 @@ exports.getExpenseSummary = async (req, res) => {
         });
 
         // top category-mylogic to find the category with the highest count
-     let topCategory = null;
+        let topCategory = null;
         let topCategoryFrequency = 0;
         for (const category in categoryMap) {
             if (categoryMap[category] > topCategoryFrequency) {
@@ -234,84 +252,140 @@ exports.getExpenseSummary = async (req, res) => {
 };
 
 exports.getMonthlyExpenseSummary =
-async (req, res) => {
+    async (req, res) => {
 
-    try {
+        try {
 
-        const userId = req.user.userId;
+            const userId = req.user.userId;
 
-        const summary =
-        await Expense.aggregate([
+            const summary =
+                await Expense.aggregate([
 
-            {
-                $match: {
-                    userId:
-                    new mongoose.Types.ObjectId(userId)
-                }
-            },
-
-            {
-                $group: {
-
-                    _id: {
-                        month: {
-                            $month: "$date"
+                    {
+                        $match: {
+                            userId:
+                                new mongoose.Types.ObjectId(userId)
                         }
                     },
 
-                    total: {
-                        $sum: "$amount"
+                    {
+                        $group: {
+
+                            _id: {
+                                month: {
+                                    $month: "$date"
+                                }
+                            },
+
+                            total: {
+                                $sum: "$amount"
+                            }
+
+                        }
+                    },
+
+                    {
+                        $sort: {
+                            "_id.month": 1
+                        }
                     }
 
-                }
-            },
+                ]);
 
-            {
-                $sort: {
-                    "_id.month": 1
-                }
-            }
+            // convert month number → month name
+            const monthNames = [
+                "Jan",
+                "Feb",
+                "Mar",
+                "Apr",
+                "May",
+                "Jun",
+                "Jul",
+                "Aug",
+                "Sep",
+                "Oct",
+                "Nov",
+                "Dec"
+            ];
 
-        ]);
+            const formattedData =
+                summary.map(item => ({
 
-        // convert month number → month name
-        const monthNames = [
-            "Jan",
-            "Feb",
-            "Mar",
-            "Apr",
-            "May",
-            "Jun",
-            "Jul",
-            "Aug",
-            "Sep",
-            "Oct",
-            "Nov",
-            "Dec"
-        ];
+                    month:
+                        monthNames[item._id.month - 1],
 
-        const formattedData =
-        summary.map(item => ({
+                    total:
+                        item.total
 
-            month:
-            monthNames[item._id.month - 1],
+                }));
 
-            total:
-            item.total
+            res.status(200).json({
+                data: formattedData
+            });
 
-        }));
+        } catch (error) {
 
+            res.status(500).json({
+                error: error.message
+            });
+
+        }
+
+    };
+
+
+exports.refreshToken = async (req, res) => {
+    try {
+
+        const { refreshToken } = req.body;
+
+        if (!refreshToken) {
+            return res.status(400).json({
+                message: "Refresh token is required"
+            });
+        }
+        // Verify JWT signature & expiry
+        const decoded = verifyRefreshToken(refreshToken);
+        const user = await User.findById(decoded.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        // Check token matches database
+        if (user.refreshToken !== refreshToken) {
+            return res.status(401).json({
+                message: "Invalid refresh token"
+            });
+        }
+
+        const newAccessToken = generateAccessToken(user);
+        const newRefreshToken = generateRefreshToken(user);
+        // Replace old refresh token
+        user.refreshToken = newRefreshToken;
+        await user.save();
         res.status(200).json({
-            data: formattedData
+            accessToken: newAccessToken,
+            refreshToken: newRefreshToken
         });
 
     } catch (error) {
+        if (error.name === "TokenExpiredError") {
+            return res.status(401).json({
+                message: "Refresh token expired"
+            });
+        }
 
-        res.status(500).json({
-            error: error.message
+        if (error.name === "JsonWebTokenError") {
+            return res.status(401).json({
+                message: "Invalid refresh token"
+            });
+        }
+
+        return res.status(500).json({
+            message: "Internal server error"
         });
-
     }
-
 };
-

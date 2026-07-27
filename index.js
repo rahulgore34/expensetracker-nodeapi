@@ -32,4 +32,4 @@ const startServer = async () => {
 
 startServer();
 
-//https://expensetrackernodeapi-c0f6aqbqf6fncpb7.eastasia-01.azurewebsites.net/api/hello
+//https://expensetrackernodeapi-c0f6aqbqf6fncpb7.eastasia-01.azurewebsites.net/api/hello/send-otp

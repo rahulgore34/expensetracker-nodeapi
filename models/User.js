@@ -21,6 +21,27 @@ const userSchema = new mongoose.Schema(
         },
         otpSentAt: {
             type: Date //for cooldown mechanism
+        },
+        // Profile
+        name: {
+            type: String,
+            trim: true
+        },
+
+        mobile: {
+            type: String
+        },
+
+        city: {
+            type: String
+        },
+        pincode: {
+            type: String,
+            maxlength: 6
+        },
+        refreshToken: {
+            type: String,
+            default: null
         }
     },
     {
