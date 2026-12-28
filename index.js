@@ -1,8 +1,9 @@
 const express = require('express');
-const axios = require('axios');
+
 const cors = require('cors');
 require('dotenv').config();
 const helloRoutes = require('./routes/helloRoutes');
+const smartExpenseRoutes = require('./routes/smartexpenseroute');
 const connectDB = require('./config/db');
 
 const app = express();
@@ -14,6 +15,7 @@ app.use(express.json());
 
 // Use routes
 app.use('/api', helloRoutes);
+app.use('/api/smart-expenses', smartExpenseRoutes);
 
 // Middleware for handling 404 - invalid paths
 app.use((req, res, next) => {
