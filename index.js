@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const helloRoutes = require('./routes/helloRoutes');
-const smartExpenseRoutes = require('./routes/smartexpenseroute');
+const smartExpenseRoutes = require('./routes/smartexpenseRoute');
 const connectDB = require('./config/db');
 
 const app = express();
