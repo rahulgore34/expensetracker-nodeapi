@@ -8,6 +8,7 @@ const {
 } = require('../controllers/smartexpensctrl');
 
 const authMiddleware = require('../middleware/authMiddleware');
+const { highlightMyDay } = require('../controllers/highlightController');
 
 // Protected API
 router.post(
@@ -22,4 +23,9 @@ router.get(
   getSmartExpenses
 );
 
+router.post(
+  '/highlight-my-day',
+  authMiddleware,
+  highlightMyDay
+);
 module.exports = router;
